@@ -1,23 +1,35 @@
 package com.example.demo.domains.users
 
-import com.example.demo.platforms.Transaction
-import com.example.demo.platforms.TransactionalRepository
-import org.springframework.stereotype.Component
+import com.example.demo.domains.users.exceptions.NotFoundUserException
+import com.example.demo.platforms.Raise
 
-// TransactionalRepository is for V2
-interface UserRepository : TransactionalRepository {
-    // ここにTransaction.Openedを追加できるが、UseCaseから直接transactionなしI/Fにアクセスされるリスクもある
-    // fun findAll(transaction: Transaction.Opened) = findAll()
-
+interface UserRepository {
     fun findAll(): List<User>
 
-    fun findById(id: UserId): User?
+    fun find(userId: UserId): User?
+
+    fun create(name: String, email: String): User
+
+    context(_: Raise<NotFoundUserException>)
+    fun save(user: User)
 }
 
-// for V1
-@Component
-class UserTransactionalRepository(private val userRepository: UserRepository) {
-    fun findAll(transaction: Transaction.Opened) = userRepository.findAll()
+context(userRepository: UserRepository, _: Raise<NotFoundUserException>)
+fun User.save() {
+    userRepository.save(this)
+}
 
-    fun findById(id: UserId, transaction: Transaction.Opened) = userRepository.findById(id)
+context(userRepository: UserRepository)
+fun User.Companion.create(name: String, email: String): User {
+    return userRepository.create(name, email)
+}
+
+context(userRepository: UserRepository)
+fun User.Companion.findAll(): List<User> {
+    return userRepository.findAll()
+}
+
+context(userRepository: UserRepository)
+fun User.Companion.findBy(userId: UserId): User? {
+    return userRepository.find(userId)
 }
